@@ -2435,3 +2435,16 @@ maker = "Microsoft"
 aliases = ["Snip & Sketch", "Windows Snipping Tool"]
 apps = ["Snipping Tool"]
 os = ["windows"]
+
+[[incumbent]]
+id = "glasswire"
+name = "GlassWire"
+apps = ["GlassWire"]
+os = ["windows"]
+
+[[incumbent]]
+id = "netlimiter"
+name = "NetLimiter"
+maker = "Locktime Software"
+apps = ["NetLimiter"]
+os = ["windows"]
