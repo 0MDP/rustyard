@@ -20,6 +20,7 @@ mod recommendations;
 mod settings;
 #[cfg(windows)]
 pub mod setup;
+mod shortcuts;
 mod sidebar;
 mod smooth;
 mod style;
@@ -90,11 +91,12 @@ fn shortcut(event: iced::keyboard::Event) -> Option<Message> {
         return None;
     };
     match key.as_ref() {
+        Key::Named(iced::keyboard::key::Named::F1) if !repeat && modifiers.is_empty() => Some(Message::ToggleShortcuts),
         Key::Named(iced::keyboard::key::Named::Escape) if !repeat => Some(Message::Escape),
         Key::Named(iced::keyboard::key::Named::ArrowLeft) if modifiers.alt() && !repeat => Some(Message::Back),
-        Key::Character("[") if modifiers.command() && !repeat => Some(Message::Back),
-        Key::Character("/") if !modifiers.command() => Some(Message::FocusSearch),
-        Key::Character("f" | "k") if modifiers.command() => Some(Message::FocusSearch),
+        Key::Character(shortcuts::BACK) if modifiers.command() && !repeat => Some(Message::Back),
+        Key::Character(shortcuts::SLASH) if !modifiers.command() => Some(Message::FocusSearch),
+        Key::Character(key) if modifiers.command() && shortcuts::FIND.contains(&key) => Some(Message::FocusSearch),
         _ => None,
     }
 }
@@ -143,6 +145,7 @@ enum Intent {
 
 #[derive(Debug, Clone)]
 enum Dialog {
+    Shortcuts,
     Install {
         plans: Vec<Plan>,
         intent: Intent,
@@ -229,6 +232,7 @@ enum Message {
     Nav(Page),
     Query(String),
     FocusSearch,
+    ToggleShortcuts,
     Escape,
     FilterInstalled(String),
     MeasureStorage,
@@ -1457,6 +1461,9 @@ impl Rustyard {
             _ => None,
         };
         if let Some(modal) = modal {
+            if matches!(self.dialog, Some(Dialog::Shortcuts)) {
+                layers = layers.push(Element::new(shortcuts::BlockInput));
+            }
             let dialog = container(modal).padding(24).max_width(580).style(style::panel);
             #[cfg(test)]
             let dialog = dialog.id(visual::DIALOG);

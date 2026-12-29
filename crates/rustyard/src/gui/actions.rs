@@ -587,6 +587,14 @@ impl Rustyard {
             Message::StorageMeasured(request, sizes) => self.storage.finish(request, sizes),
             Message::LargestFirst(on) => self.storage.largest_first = on,
             Message::Escape => return self.escape(),
+            Message::ToggleShortcuts => {
+                if matches!(self.dialog, Some(Dialog::Shortcuts)) {
+                    return self.update(Message::Cancel);
+                }
+                if !self.modal() && self.walk.is_none() && self.language_menu.is_none() {
+                    self.dialog = Some(Dialog::Shortcuts);
+                }
+            }
             Message::FocusSearch if self.modal() || self.walk.is_some() => {}
             Message::FocusSearch => {
                 let id = iced::widget::Id::new(SEARCH);
@@ -800,6 +808,7 @@ impl Rustyard {
                 }
             }
             Message::Confirm => match self.dialog.take() {
+                Some(Dialog::Shortcuts) => return self.show_next(),
                 Some(Dialog::Install {
                     mut plans,
                     intent,
