@@ -6,6 +6,7 @@ use iced_runtime::Action as Effect;
 fn state(app: &Rustyard, screen: &str) -> Value {
     let count = match screen {
         "settings" => LanguageChoice::ALL.len(),
+        "recommendations" => app.missing_tools().len(),
         "search" | "empty" => app.found(1).0,
         "card" => usize::from(app.detail.is_some()),
         "updates" => app.pending.len(),
@@ -174,6 +175,7 @@ impl Run {
             Message::ClearNeeds => "ClearNeeds",
             Message::IncludeUnknown(_) => "IncludeUnknown",
             Message::Query(_) => "Query",
+            Message::HideSuggestions => "HideSuggestions",
             Message::HideProgram(_) => "HideProgram",
             Message::ShowHiddenPrograms => "ShowHiddenPrograms",
             Message::MeasureStorage => {
