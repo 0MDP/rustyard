@@ -575,23 +575,88 @@ impl Rustyard {
             col = col.push(list(list_rows, [12, 8]));
         }
         col = col.push(unmanaged);
-        if !pathenv::bin_on_path(&self.paths) && self.receipts.iter().any(|r| !r.executables.is_empty()) {
-            col = col.push(
+        if self.receipts.iter().any(|r| !r.executables.is_empty()) {
+            col = col.push(self.path_section());
+        }
+        col.into()
+    }
+
+    fn path_section(&self) -> Element<'_, Message> {
+        let t = self.t();
+        let dir = self.paths.bin.display();
+        let note = |s| muted(t, s).size(13).width(FILL).wrapping(text::Wrapping::WordOrGlyph);
+        if matches!(self.path_check, PathCheck::Idle) && !pathenv::bin_on_path(&self.paths) {
+            return column![
                 row![
-                    muted(t, t.library_path_missing(self.paths.bin.display()))
-                        .size(13)
-                        .width(FILL),
+                    note(t.library_path_missing(dir)),
                     small(t, t.common_add_to_path(), style::secondary).on_press(Message::AddPath)
                 ]
                 .spacing(12)
                 .align_y(Alignment::Center),
-            );
-            if let Some(s) = &self.path_status {
-                col = col.push(muted(t, s.clone()).size(12.5));
-            }
-        } else if self.receipts.iter().any(|r| !r.executables.is_empty()) {
-            col = col.push(faint(t, t.library_path_present(self.paths.bin.display())).size(12.5));
+                self.path_status.as_ref().map(|s| muted(t, s.as_str()).size(12.5))
+            ]
+            .spacing(8)
+            .into();
         }
-        col.into()
+        if !self
+            .receipts
+            .iter()
+            .any(|r| matches!(r.method, Method::Managed { .. }) && !r.executables.is_empty())
+        {
+            return faint(t, t.library_path_present(dir)).size(12.5).into();
+        }
+        let label = match self.path_check {
+            PathCheck::Idle => t.library_check_path(),
+            PathCheck::Checking(_) => t.library_checking(),
+            PathCheck::Done(_) => t.library_check_again(),
+        };
+        let summary = match &self.path_check {
+            PathCheck::Done(Err(error)) => dialog::warn(t, t.library_path_error(error)),
+            PathCheck::Done(Ok(report)) if report.checked == 0 => muted(t, t.library_path_empty()),
+            PathCheck::Done(Ok(report)) if report.conflicts.is_empty() => muted(t, t.library_path_clear()),
+            _ => muted(t, t.library_path_present(dir)),
+        };
+        let mut section = column![
+            row![
+                summary.size(13).width(FILL).wrapping(text::Wrapping::WordOrGlyph),
+                small(t, label, style::secondary)
+                    .on_press_maybe((!matches!(self.path_check, PathCheck::Checking(_))).then_some(Message::CheckPath))
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center)
+        ]
+        .spacing(10);
+        if let PathCheck::Done(Ok(report)) = &self.path_check
+            && report.checked > 0
+        {
+            if !report.conflicts.is_empty() {
+                let conflicts = report
+                    .conflicts
+                    .iter()
+                    .map(|r| {
+                        column![
+                            dialog::warn(t, t.library_path_conflict(&r.command))
+                                .size(14)
+                                .wrapping(text::Wrapping::WordOrGlyph),
+                            note(t.library_path_first(r.first.display())),
+                            note(t.library_path_managed(r.managed.display()))
+                        ]
+                        .spacing(4)
+                        .into()
+                    })
+                    .collect();
+                section = section.push(list(conflicts, [12, 14]));
+            }
+            section = section.push(faint(t, t.library_path_shell()).size(12.5));
+        }
+        section.into()
     }
+}
+
+pub(super) type PathResult = Result<pathenv::PathReport, String>;
+
+pub(super) enum PathCheck {
+    Idle,
+    Checking(Instant),
+    Done(PathResult),
 }

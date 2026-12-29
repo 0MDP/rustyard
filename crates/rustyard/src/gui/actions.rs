@@ -704,6 +704,7 @@ impl Rustyard {
                 self.busy.remove(&id);
                 self.storage.invalidate();
                 self.receipts = receipts::load_all(&self.paths);
+                self.path_check = library::PathCheck::Idle;
                 match r {
                     Ok(m) => self.notify(m, false),
                     Err(e) => self.notify(e, true),
@@ -1181,9 +1182,26 @@ impl Rustyard {
                 );
             }
             Message::PathAdded(r) => {
+                self.path_check = library::PathCheck::Idle;
                 self.path_status = Some(match r {
                     Ok(m) | Err(m) => m,
                 })
+            }
+            Message::CheckPath => {
+                if !matches!(self.path_check, library::PathCheck::Checking(_)) {
+                    let paths = self.paths.clone();
+                    let started = Instant::now();
+                    self.path_check = library::PathCheck::Checking(started);
+                    return work(
+                        move || pathenv::path_report(&paths).map_err(|e| e.to_string()),
+                        move |report| Message::PathChecked(started, report),
+                    );
+                }
+            }
+            Message::PathChecked(started, report) => {
+                if matches!(self.path_check, library::PathCheck::Checking(at) if at == started) {
+                    self.path_check = library::PathCheck::Done(report);
+                }
             }
             Message::SystemTheme(mode) => self.system_dark = Some(mode == Mode::Dark),
             Message::Nothing => {}
