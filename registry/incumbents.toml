@@ -2548,3 +2548,10 @@ apps = ["QElectroTech"]
 id = "kanzonascad"
 name = "KanzonasCAD"
 apps = ["KanzonasCAD"]
+
+[[incumbent]]
+id = "steelseries-gg"
+name = "SteelSeries GG"
+aliases = ["Sonar", "SteelSeries Sonar", "SteelSeries Moments"]
+apps = ["SteelSeries GG"]
+os = ["windows"]
