@@ -5,6 +5,8 @@ mod capture;
 mod scenarios;
 mod screens;
 
+mod doctor;
+
 use screens::Screen;
 
 use super::*;
@@ -68,6 +70,14 @@ struct Options {
     system: Locale,
     #[arg(long, default_value = "dark", value_parser = parse_theme)]
     theme: ThemeChoice,
+    #[arg(long, help = "Annotate text overflow, overlap and window clipping")]
+    doctor: bool,
+    #[arg(
+        long,
+        requires = "doctor",
+        help = "Fail after saving the report if any layout issues were found"
+    )]
+    fail_on_issues: bool,
     #[arg(long, default_value = "860x560", value_parser = parse_size)]
     size: Size,
     #[arg(long, default_value = "1", value_parser = parse_scale)]
@@ -119,6 +129,7 @@ pub(in crate::gui) fn require_live(effect: &str) {
 struct Run {
     out: PathBuf,
     opts: Options,
+    doctor: doctor::Report,
     index: Arc<Index>,
     renderer: iced::Renderer,
     tree: Tree,
@@ -173,6 +184,7 @@ fn run() -> Result<(), String> {
         size: opts.size,
         geometry: Geometry::default(),
         opts,
+        doctor: doctor::Report::default(),
         index,
         renderer: visual::software_renderer(),
         tree: Tree::empty(),
@@ -229,6 +241,9 @@ impl Run {
                 Scenario::MissingButton | Scenario::BlockedAction | Scenario::Timeout => self.failure_probe()?,
                 Scenario::All => matrix::render(self)?,
             }
+        }
+        if self.opts.doctor {
+            self.doctor.finish(&self.out, self.opts.fail_on_issues)?;
         }
         if let Some(dir) = &self.opts.compare {
             let previous = read_json(dir.join("success.json"))?;
