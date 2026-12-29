@@ -698,6 +698,13 @@ commands = ["newman"]
 apps = ["Postman", "Insomnia"]
 
 [[incumbent]]
+id = "picasa"
+name = "Picasa"
+maker = "Google"
+aliases = ["Picasa 3", "Google Picasa"]
+apps = ["Picasa", "Picasa 3"]
+
+[[incumbent]]
 id = "i3"
 name = "i3"
 aliases = ["sway"]
