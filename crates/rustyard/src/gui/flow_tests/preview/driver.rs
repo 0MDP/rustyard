@@ -25,6 +25,25 @@ fn state(app: &Rustyard, screen: &str) -> Value {
         "count":count,"catalog":app.index.generated_at})
 }
 
+fn preview_sizes(receipts: &[Receipt]) -> install::storage::Sizes {
+    let mut sizes = install::storage::Sizes::default();
+    let managed = receipts.iter().filter(|r| matches!(r.method, Method::Managed { .. }));
+    for (r, bytes) in managed.zip([4_800_000, 3_900_000].into_iter().cycle()) {
+        sizes
+            .by_app
+            .insert(r.id.clone(), install::storage::Size { bytes, partial: false });
+        sizes.total.bytes += bytes;
+    }
+    sizes
+}
+
+#[test]
+fn the_storage_preview_counts_only_the_apps_in_the_fixture() {
+    let sizes = preview_sizes(&[receipt("fd", &[])]);
+    assert_eq!(sizes.by_app.len(), 1);
+    assert_eq!(sizes.total, sizes.by_app["fd"]);
+}
+
 impl Run {
     fn layout<M>(&mut self, view: &mut Element<'_, M>, size: Size) -> layout::Node {
         self.tree.diff(&*view);
@@ -157,6 +176,14 @@ impl Run {
             Message::Query(_) => "Query",
             Message::HideProgram(_) => "HideProgram",
             Message::ShowHiddenPrograms => "ShowHiddenPrograms",
+            Message::MeasureStorage => {
+                let request = app.storage.start().ok_or("already measuring")?;
+                let sizes = preview_sizes(&app.receipts);
+                self.log(json!({"source":source,"message":"MeasureStorage"}))?;
+                return self.send(app, Message::StorageMeasured(request, sizes));
+            }
+            Message::StorageMeasured(..) if source == "fixture" => "StorageMeasured",
+            Message::LargestFirst(_) => "LargestFirst",
             Message::LanguageMenu(_) => "LanguageMenu",
             Message::SetLanguage(_) => "SetLanguage",
             Message::Cancel => "Cancel",
